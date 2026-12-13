@@ -1,0 +1,55 @@
+// VAL3 program "start" - assembly cell on a conveyor (Stäubli TX2-60, CS9)
+// Robotics lab TP2, INSA Hauts-de-France, May 2026
+// Code as in our lab report; comments corrected where they did not match their lines.
+
+begin
+  setFrame(pOrigine, pX, pY, fPalette)   // pallet frame from three taught points
+  wait(diBP1 == true)                    // wait for the operator's start button
+  doVoyant1 = true                       // cycle light on
+  doConv = true                          // start the conveyor
+
+  while (diBP3 == false)                 // run until the stop button is pressed
+
+    // --- Hold the trays: keep the next one back until the work zone is clear
+    wait(diCapteur1 == true)             // next tray at the sensor before the station
+    doButee1 = true                      // stop cylinder 1 holds it
+    waitEndMove()                        // robot motion finished
+    wait(diCapteur2 == true)             // tray at the assembly station
+    waitEndMove()                        // robot clear of the work zone
+    doButee2 = true                      // stop cylinder 2 stops the tray
+    doIndexeur = true                    // indexer clamps the tray
+    waitEndMove()
+
+    // --- Assemble: the two pad sensors select the product
+    if diCapteur4 == false and diCapteur5 == true
+      // AS #1: one disk
+      call pickplace1(pRond)
+    elseIf (diCapteur4 == true and diCapteur5 == false)
+      // AS #2: two blocks, then one disk
+      call pickplace2(pCarre1, nNi, nNj)
+      call ChangeNiNj()                  // next pallet place
+      call pickplace2(pCarre2, nNi, nNj)
+      call ChangeNiNj()
+      call pickplace1(pRond)
+    elseIf (diCapteur4 == false and diCapteur5 == false)
+      // AS #3: one block
+      call pickplace2(pCarre1, nNi, nNj)
+      call ChangeNiNj()
+    endIf
+
+    // --- Release the tray and let the next one in
+    doIndexeur = false                   // indexer opens
+    doButee2 = false                     // stop cylinder 2 drops: the tray leaves
+    wait(diCapteur3 == true)             // tray at the sensor after the station
+    doButee1 = false                     // stop cylinder 1 drops: next tray comes in
+    waitEndMove()
+
+  endWhile
+
+  // --- End of production
+  waitEndMove()                          // all motion finished
+  delay(5)                               // 5 s pause
+  movej(jRetrait, tPince, mRapide)       // to the safe park position
+  waitEndMove()
+  doVoyant1 = false                      // cycle light off
+end

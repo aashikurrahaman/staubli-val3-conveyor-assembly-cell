@@ -1,0 +1,15 @@
+// VAL3 program "ChangeNiNj" - next place on the block pallet
+// Code as in our lab report.
+
+begin
+  nNi = nNi + 1            // next column
+  if (nNi > nNiMax)        // past the last column?
+    nNi = 0                // back to the first column
+    nNj = nNj + 1          // and on to the next row
+  endIf
+
+  if (nNj > nNjMax)        // past the last row: pallet empty
+    nNj = 0                // back to the first place
+    nNi = 0
+  endIf
+end

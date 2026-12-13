@@ -1,0 +1,16 @@
+// VAL3 program "pickplace1(pDepose)" - one disk (part B) with the suction tool
+// Code as in our lab report. Known bug: the disk is released 300 mm above the tray;
+// see "Looking back" in the README for the fix.
+
+begin
+  // Take a disk from the stack
+  movej(appro(pPile, trAppro1), tVentouse, mRapide)   // fast, to 150 mm above the stack
+  movel(pPile, tVentouse, mLent)                      // slowly down to the top disk
+  open(tVentouse)                                     // suction on: grip the disk
+  movel(appro(pPile, trAppro1), tVentouse, mLent)     // straight back up
+
+  // Put it on the tray
+  movej(appro(pDepose, trAppro2), tVentouse, mRapide) // fast, to 300 mm above the disk place
+  close(tVentouse)                                    // suction off: release the disk
+  waitEndMove()                                       // finish before returning
+end
