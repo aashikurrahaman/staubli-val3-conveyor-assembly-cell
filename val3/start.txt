@@ -1,55 +1,58 @@
-// VAL3 program "start" - assembly cell on a conveyor (Stäubli TX2-60, CS9)
-// Robotics lab TP2, INSA Hauts-de-France, May 2026
-// Code as in our lab report; comments corrected where they did not match their lines.
-
 begin
-  setFrame(pOrigine, pX, pY, fPalette)   // pallet frame from three taught points
-  wait(diBP1 == true)                    // wait for the operator's start button
-  doVoyant1 = true                       // cycle light on
-  doConv = true                          // start the conveyor
 
-  while (diBP3 == false)                 // run until the stop button is pressed
+setFrame(pOrigine,pX, pY, fPalette) // Define pallet coordinate frame from three taught points
 
-    // --- Hold the trays: keep the next one back until the work zone is clear
-    wait(diCapteur1 == true)             // next tray at the sensor before the station
-    doButee1 = true                      // stop cylinder 1 holds it
-    waitEndMove()                        // robot motion finished
-    wait(diCapteur2 == true)             // tray at the assembly station
-    waitEndMove()                        // robot clear of the work zone
-    doButee2 = true                      // stop cylinder 2 stops the tray
-    doIndexeur = true                    // indexer clamps the tray
-    waitEndMove()
+wait(diBP1==true)          // Wait for operator to press start button
 
-    // --- Assemble: the two pad sensors select the product
-    if diCapteur4 == false and diCapteur5 == true
-      // AS #1: one disk
-      call pickplace1(pRond)
-    elseIf (diCapteur4 == true and diCapteur5 == false)
-      // AS #2: two blocks, then one disk
-      call pickplace2(pCarre1, nNi, nNj)
-      call ChangeNiNj()                  // next pallet place
-      call pickplace2(pCarre2, nNi, nNj)
-      call ChangeNiNj()
-      call pickplace1(pRond)
-    elseIf (diCapteur4 == false and diCapteur5 == false)
-      // AS #3: one block
-      call pickplace2(pCarre1, nNi, nNj)
-      call ChangeNiNj()
-    endIf
+doVoyant1=true             // Activate indicator light to signal cycle start
 
-    // --- Release the tray and let the next one in
-    doIndexeur = false                   // indexer opens
-    doButee2 = false                     // stop cylinder 2 drops: the tray leaves
-    wait(diCapteur3 == true)             // tray at the sensor after the station
-    doButee1 = false                     // stop cylinder 1 drops: next tray comes in
-    waitEndMove()
+doConv=true                // Start convoyer motor
 
-  endWhile
+while(diBP3==false) // Main production loop - runs until stop button pressed
 
-  // --- End of production
-  waitEndMove()                          // all motion finished
-  delay(5)                               // 5 s pause
-  movej(jRetrait, tPince, mRapide)       // to the safe park position
-  waitEndMove()
-  doVoyant1 = false                      // cycle light off
-end
+// Anti-Collision Management: Hold upstream tray until work zone is clear
+wait(diCapteur1==true) // Wait for tray to reach upstream sensor
+doButee1=true // Activate stop cylinder #1
+waitEndMove() // Start convoyer motor
+wait(diCapteur2==true) // Start convoyer motor
+waitEndMove() // Ensure robot has cleared work zone
+doButee2=true // Activate stop cylinder #2
+doIndexeur=true // Engage blocker to clamp tray
+waitEndMove() // Wait for mechanical positioning to complete
+
+             // Assembly Type Identification and Execution
+
+if diCapteur4==false and diCapteur5==true
+ call pickplace1(pRond) // AS #1: Part B only
+// AS #2: Two parts A, then part B
+elseIf(diCapteur4==true and diCapteur5==false)
+ call pickplace2(pCarre1,nNi,nNj)
+ call ChangeNiNj() // Advance to next pallet position
+ call pickplace2(pCarre2,nNi,nNj)
+ call ChangeNiNj() // Advance to next pallet position
+ call pickplace1(pRond)
+
+// AS #3: One part A only in position pCarre1
+elseIf(diCapteur4==false and diCapteur5==false)
+ call pickplace2(pCarre1,nNi,nNj)
+ call ChangeNiNj() // Advance to next pallet position
+endIf
+
+               // Tray Release and Flow Control
+
+doIndexeur=false // Release blocker mechanism
+doButee2=false // Deactivate stop cylinder #2 to release tray
+wait(diCapteur3==true) // Wait for tray to reach departure sensor
+doButee1=false // Deactivate stop cylinder #1 to allow next tray
+waitEndMove() // Synchronize before next iteration
+
+endWhile // Exit when stop button pressed
+
+            // Cycle Termination Sequence
+waitEndMove() // Complete all buffered motion
+delay(5) // 5-second pause for system stabilization
+movej(jRetrait, tPince, mRapide) // Return to safe retract position
+waitEndMove() // Wait for final motion completion
+doVoyant1 =false // Deactivate cycle indicator light
+
+End

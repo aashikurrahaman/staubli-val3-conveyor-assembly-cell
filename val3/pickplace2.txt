@@ -1,20 +1,18 @@
-// VAL3 program "pickplace2(pDepose, nNi, nNj)" - one block (part A) with the gripper
-// Code as in our lab report; comments corrected where they did not match their lines.
-
 begin
-  // Position of the block on the pallet: column x 40 mm, row x 40 mm
-  pPick = compose(pOrigine, fPalette, {40*nNi, 40*nNj, 0, 0, 0, 0})
-
-  // Take the block
-  movej(appro(pPick, trAppro), tPince, mRapide)     // fast, to 50 mm above the block
-  movel(pPick, tPince, mLent)                       // slowly straight down
-  close(tPince)                                     // close the gripper on the block
-  movel(appro(pPick, trAppro), tPince, mLent)       // straight back up
-
-  // Put it on the tray
-  movej(appro(pDepose, trAppro), tPince, mRapide)   // fast, to 50 mm above its place on the tray
-  movel(pDepose, tPince, mLent)                     // straight down
-  open(tPince)                                      // open the gripper: release the block
-  movel(appro(pDepose, trAppro), tPince, mLent)     // straight back up
-  waitEndMove()                                     // finish before returning
+                    // Calculate pick position from grid indices
+pPick=compose(pOrigine, fPalette, {40*Ni, 40*Nj, 0,0,0,0})
+// Transform grid position (column×40mm, row×40mm) to robot base coordinates
+movej(appro(pPick, trAppro), tPince, mRapide)
+// Move to approach point above calculated pallet position (-50mm offset)
+movel(pPick,tPince, mLent) // Descend vertically to part position
+close(tPince) // Close gripper to grasp parallelepiped
+movel(appro(pPick, trAppro), tPince, mLent)
+// Retract vertically back to approach point with part secured
+movej(appro(pDepose, trAppro), tPince, mRapide)
+// Move to approach point above calculated pallet position (-50mm offset)
+movel(pDepose,tPince, mLent ) // Descend vertically to deposit position
+open(tPince) // Close gripper to release part
+movel(appro(pDepose, trAppro), tPince, mLent)
+// Move to approach point above calculated pallet position (-50mm offset)
+waitEndMove() // Synchronize before returning to caller
 end

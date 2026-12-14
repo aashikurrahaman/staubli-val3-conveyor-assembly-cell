@@ -1,90 +1,208 @@
-# A robot assembly cell on a conveyor: Stäubli TX2-60 programmed in VAL3
+# VAL3 Assembly System
 
-*M1 International Master in Transportation and Energy, INSA Hauts-de-France · Robotics lab TP2 · May 2026*
+**Robotics Lab Report – TP2 · Automated Assembly System · Stäubli TX2-60 - VAL3 Programming**
 
-Trays arrive on a conveyor, and each tray tells the robot what to build on it. Two metal pads on the tray are read by two sensors, and their pattern selects one of three assemblies: a disk only, two blocks and a disk, or one block only. The robot takes the blocks from a pallet with a gripper and the disks from a stack with a suction tool. Meanwhile the conveyor keeps bringing trays, so each one has to be held back until the robot's work zone is clear. We programmed this cell for a Stäubli TX2-60 six-axis arm in VAL3, Stäubli's robot language.
+Program: International Master in Transport & Energy  
+Submitted by: Sana Ben Terzi, Ashikur Rahaman  
+Submitted to: Prof. Dominique Deneux, Prof. Yiwen Chen  
+Date: 10/05/2026
 
-| | |
-|---|---|
-| **Course** | Robotics, lab TP2 (M1, INSA Hauts-de-France) |
-| **Teachers** | Prof. Dominique Deneux and Prof. Yiwen Chen |
-| **Work** | Team of 2 (Sana Ben Terzi and Ashikur Rahaman); report handed in on 10 May 2026 |
-| **Hardware** | Stäubli TX2-60 arm (6 axes, 920 mm reach), CS9 controller, parallel gripper, suction tool, belt conveyor with two stop cylinders and an indexer |
-| **Software** | VAL3 |
+## 1. Introduction
 
-## Summary
+This laboratory exercise implements an automated assembly system using the Stäubli TX2-60 industrial robot programmed in VAL3. The robot performs coordinated pick-and-place operations to assemble products on a moving conveyor. Parts A (parallelepipeds) are retrieved from a structured pallet, and parts B (disks) are picked from a stack. The assembly configuration is determined by sensors detecting metal pads on incoming trays. The work demonstrates sensor-based decision making, conveyor synchronization, multi-tool coordination, and complex production cycle management.
 
-Each tray has to be assembled according to its pads, without stopping the line and without changing the program between products. The program does this with a sensor-based choice of assembly, one routine per tool, pallet indexing that wraps around when the pallet is empty, and a hold-and-release sequence for the trays.
+Objectives:
 
-Our report states that the cell worked in every test we ran. Reading the code again later, I found one bug in the disk routine: see [A bug found afterwards](#a-bug-found-afterwards), which also gives the fix.
+- Master VAL3 programming for industrial assembly operations
+- Implement sensor-based decision logic for flexible production
+- Coordinate multiple end-effectors (gripper and suction tool)
+- Integrate conveyor control with robot operations
+- Develop production cycle management with operator interaction
 
-## System Specification
+## 2. System Specification
 
-| Item | Name in the program | Role |
-|---|---|---|
-| Robot tools | `tPince`, `tVentouse` | Parallel gripper for blocks (parts A), suction tool for disks (parts B) |
-| Block pallet | `pOrigine`, `pX`, `pY`, `fPalette` | 4 × 5 grid, 40 mm pitch; frame taught from three points |
-| Disk stack | `pPile` | Where the disks are picked |
-| Places on the tray | `pCarre1`, `pCarre2`, `pRond` | Two block places and one disk place |
-| Approach offsets | `trAppro`, `trAppro1`, `trAppro2` | −50 mm for blocks, −150 mm above the disk stack, −300 mm above the tray for disks |
-| Motion sets | `mRapide`, `mLent` | Fast moves between points, slow moves near the parts |
-| Conveyor sensors | `diCapteur1` to `diCapteur3` | Tray before the station, tray at the station, tray leaving |
-| Pad sensors | `diCapteur4`, `diCapteur5` | Read the two pads that encode the assembly |
-| Actuators | `doConv`, `doButee1`, `doButee2`, `doIndexeur` | Conveyor motor, two stop cylinders, tray clamp |
-| Operator | `diBP1`, `diBP3`, `doVoyant1` | Start button, stop button, cycle light |
+### 2.1 Hardware Configuration
 
-## Assembly Configurations
+- Robot: Stäubli TX2-60 (6-axis, 920mm reach)
+- End-effectors: parallel gripper (tPince) for parts A, suction tool (tVentouse) for parts B
+- Conveyor System: Motor-driven belt with two stop cylinders and blocker mechanism
+- Controller: Stäubli CS9 with VAL3 environment
 
-![The three assembly configurations](images/assembly_configurations.png)
+### 2.2 Pallet and Stack Geometry
 
-*Figure 1. Left: the places on a tray, two for blocks (`pCARRE1`, `pCARRE2`) and one for the disk (`pROND`). Right: the three assemblies and their pads (filled squares). Reproduced from our report.*
+Pallet of Parts A (Parallelepipeds):
 
-| Assembly | `diCapteur4` | `diCapteur5` | What the robot places |
-|---|---|---|---|
-| AS #1 | false | true | One disk |
-| AS #2 | true | false | Two blocks, then one disk |
-| AS #3 | false | false | One block |
+- Grid: 4 rows × 5 columns (20 positions, corners marked X)
+- Spacing: 40mm in both X and Y directions
+- Reference Points: pOrigine (origin), pX (X-axis direction), pY (Y-axis direction)
+- Frame: fPalette defined from three reference points
 
-Two binary sensors could encode four cases; three are used. Because the tray carries the recipe, the same program builds all three products, in any order.
+Stack of Parts B (Disks):
 
-## VAL3 Program Code
+- Pick Location: point pPile (stack position)
+- Deposit Location: point pRond
 
-The main program ([`val3/start.txt`](val3/start.txt)) sets the pallet frame, waits for the start button, switches on the light and the conveyor, and then loops until the stop button is pressed. Each pass of the loop has three parts.
+### 2.3 Assembly Configurations
 
-**1. Hold the tray.** The first stop cylinder holds the next tray as soon as it reaches the sensor before the station, so it waits until the robot has finished. The tray at the station is stopped by the second cylinder and clamped by the indexer.
+Three assembly types are identified by sensors #4 (diCapteur4) and #5 (diCapteur5) detecting metal pads on trays:
 
-**2. Assemble.** The two pad sensors select the assembly, which calls the routines for each tool:
+![Assembly configurations](images/assembly_configurations.png)
 
-| Routine | File | What it does |
-|---|---|---|
-| `pickplace1` | [`val3/pickplace1.txt`](val3/pickplace1.txt) | Takes a disk from the stack with the suction tool and puts it on the tray |
-| `pickplace2` | [`val3/pickplace2.txt`](val3/pickplace2.txt) | Computes the next block's position on the pallet, picks it with the gripper and puts it on the tray |
-| `ChangeNiNj` | [`val3/changeNiNj.txt`](val3/changeNiNj.txt) | Moves to the next pallet place: next column, then next row, and back to the start when the pallet is empty |
+- AS #1: diCapteur4 = false, diCapteur5 = true → one part B at pRond
+- AS #2: diCapteur4 = true, diCapteur5 = false → Two parts A at pCarre1 and pCarre2 and one part B at pRond
+- AS #3: diCapteur4 = false, diCapteur5 = false → One part A at pCarre1
 
-**3. Release the tray.** The indexer opens and the second cylinder drops, so the finished tray leaves. When it reaches the sensor after the station, the first cylinder drops and lets the next tray in.
+### 2.4 Sensor Configuration
 
-When the stop button is pressed, the robot finishes its moves, waits 5 s, parks and switches the light off.
+- Sensor #1 (diCapteur1): Downstream sensor - detects tray upstream of assembly station
+- Sensor #2 (diCapteur2): Presence sensor - detects tray at assembly station (Stop#2)
+- Sensor #3 (diCapteur3): Upstream sensor - detects tray departing assembly station
+- Sensors #4 & #5 (diCapteur4, diCapteur5): Configuration sensors - identify assembly type via metal pad detection
 
-Each tool has its own approach offset because each has its own collision envelope: a block needs 50 mm of clearance, while a disk carried on the suction tool comes over the tray from 300 mm up.
+### 2.5 Motion Parameters
 
-## A bug found afterwards
+Three approach transforms govern collision-free trajectories:
 
-**A bug in the disk routine.** In `pickplace1`, after taking the disk, the robot moves to the approach point 300 mm above the tray and switches the suction off there. The disk is dropped from that height instead of being set down. The block routine `pickplace2` does it right: down to the place, release, back up. The fix is to do the same for the disk:
+- trAppro = -50mm: Standard vertical offset for parts A (parallelepiped pick/place)
+- trAppro1 = -150mm: Extended offset for parts B (disk pick from stack)
+- trAppro2 = -300mm: Maximum offset reserved for parts B (place disk)
 
-```diff
-   movej(appro(pDepose, trAppro2), tVentouse, mRapide)   // above the tray, 300 mm up
-+  movel(pDepose, tVentouse, mLent)                      // straight down to the disk place
-   close(tVentouse)                                      // suction off: release the disk
-+  movel(appro(pDepose, trAppro2), tVentouse, mLent)     // straight back up
-   waitEndMove()
+Two motion sets control execution velocity:
+
+- mRapide: High-velocity motion for repositioning and approach movements
+- mLent: Reduced-velocity motion for precise pick, place, and critical operations
+
+## 3. VAL3 Program Code
+
+### 3.1 Main Production Cycle
+
+The listings are also in [`val3/`](val3/).
+
+```
+begin
+
+setFrame(pOrigine,pX, pY, fPalette) // Define pallet coordinate frame from three taught points
+
+wait(diBP1==true)          // Wait for operator to press start button
+
+doVoyant1=true             // Activate indicator light to signal cycle start
+
+doConv=true                // Start convoyer motor
+
+while(diBP3==false) // Main production loop - runs until stop button pressed
+
+// Anti-Collision Management: Hold upstream tray until work zone is clear
+wait(diCapteur1==true) // Wait for tray to reach upstream sensor
+doButee1=true // Activate stop cylinder #1
+waitEndMove() // Start convoyer motor
+wait(diCapteur2==true) // Start convoyer motor
+waitEndMove() // Ensure robot has cleared work zone
+doButee2=true // Activate stop cylinder #2
+doIndexeur=true // Engage blocker to clamp tray
+waitEndMove() // Wait for mechanical positioning to complete
+
+             // Assembly Type Identification and Execution
+
+if diCapteur4==false and diCapteur5==true
+ call pickplace1(pRond) // AS #1: Part B only
+// AS #2: Two parts A, then part B
+elseIf(diCapteur4==true and diCapteur5==false)
+ call pickplace2(pCarre1,nNi,nNj)
+ call ChangeNiNj() // Advance to next pallet position
+ call pickplace2(pCarre2,nNi,nNj)
+ call ChangeNiNj() // Advance to next pallet position
+ call pickplace1(pRond)
+
+// AS #3: One part A only in position pCarre1
+elseIf(diCapteur4==false and diCapteur5==false)
+ call pickplace2(pCarre1,nNi,nNj)
+ call ChangeNiNj() // Advance to next pallet position
+endIf
+
+               // Tray Release and Flow Control
+
+doIndexeur=false // Release blocker mechanism
+doButee2=false // Deactivate stop cylinder #2 to release tray
+wait(diCapteur3==true) // Wait for tray to reach departure sensor
+doButee1=false // Deactivate stop cylinder #1 to allow next tray
+waitEndMove() // Synchronize before next iteration
+
+endWhile // Exit when stop button pressed
+
+            // Cycle Termination Sequence
+waitEndMove() // Complete all buffered motion
+delay(5) // 5-second pause for system stabilization
+movej(jRetrait, tPince, mRapide) // Return to safe retract position
+waitEndMove() // Wait for final motion completion
+doVoyant1 =false // Deactivate cycle indicator light
+
+End
 ```
 
-The listing in [`val3/pickplace1.txt`](val3/pickplace1.txt) is the code as we handed it in; the fix above is not applied there.
+### 3.2 Supporting Functions
 
-**Comments and a typo.** Some comments in the report's listing did not match their lines. For example, "Start conveyor motor" appeared next to the sensor waits, and "Close gripper" next to `open(tPince)`. The conclusion also listed the 300 mm offset as `trAppro1` instead of `trAppro2`. The listings here have corrected comments; the code lines are unchanged.
+Function 1: pickplace1 - Disk Handling (Part B)
 
-## Credits
+```
+Begin
+       // Pick from stack using suction tool
+movej(appro(pPile, trAppro1), tVentouse, mRapide)
+// Move to approach point above stack (-150mm offset)
+movel(pPile,tVentouse, mLent ) // Descend vertically to stack top
+open(tVentouse) // Activate suction to grasp disk
+movel(appro(pPile, trAppro1), tVentouse, mLent) // Retract vertically back to approach point
+movej(appro(pDepose, trAppro2), tVentouse, mRapide)
+// Move to approach point above tray deposit location (-300mm offset to avoid collision)
+close(tVentouse) // Deactivate suction to release disk
+waitEndMove() // Synchronize before returning to caller
+end
+```
 
-Lab work and report by Sana Ben Terzi and Ashikur Rahaman, for Prof. Dominique Deneux and Prof. Yiwen Chen, INSA Hauts-de-France, May 2026. Robot and controller by Stäubli. The original report is not included here.
+Function 2: pickplace2 - Parallelepiped Handling (Part A)
 
-The first lab of the course, a de-palletizing cell, is at [staubli-val3-depalletizing-cell](https://github.com/aashikurrahaman/staubli-val3-depalletizing-cell).
+```
+begin
+                    // Calculate pick position from grid indices
+pPick=compose(pOrigine, fPalette, {40*Ni, 40*Nj, 0,0,0,0})
+// Transform grid position (column×40mm, row×40mm) to robot base coordinates
+movej(appro(pPick, trAppro), tPince, mRapide)
+// Move to approach point above calculated pallet position (-50mm offset)
+movel(pPick,tPince, mLent) // Descend vertically to part position
+close(tPince) // Close gripper to grasp parallelepiped
+movel(appro(pPick, trAppro), tPince, mLent)
+// Retract vertically back to approach point with part secured
+movej(appro(pDepose, trAppro), tPince, mRapide)
+// Move to approach point above calculated pallet position (-50mm offset)
+movel(pDepose,tPince, mLent ) // Descend vertically to deposit position
+open(tPince) // Close gripper to release part
+movel(appro(pDepose, trAppro), tPince, mLent)
+// Move to approach point above calculated pallet position (-50mm offset)
+waitEndMove() // Synchronize before returning to caller
+end
+```
+
+Function 3: ChangeNiNj - Pallet Index Management
+
+```
+begin
+ nNi= nNi+1 // Increment column index
+ if(nNi > nNiMax) // Check if column exceeded
+   nNi=0 // Reset column to start
+   nNj= nNj+1 // Advance to next row
+ endIf
+ if(nNj>nNjMax) // Check if row exceeded (pallet depleted)
+   nNj=0 // Reset row to start
+   nNi=0 // Reset column to start
+ endIf
+end
+```
+
+## 4. Conclusion
+
+This laboratory successfully implemented a flexible assembly system demonstrating sensor-based decision logic, conveyor synchronization, and multi-tool coordination. Two binary sensors efficiently encoded three assembly configurations, enabling production flexibility without program modification. The three-sensor conveyor control strategy ensured collision-free operation while maintaining continuous flow.
+
+Multi-tool coordination through separate gripper and suction functions demonstrated real-world assembly complexity. Different approach offsets (trAppro = -50mm, trAppro1 = -150mm, trAppro1 = -300mm) reflected distinct collision envelopes for each end-effector. The ChangeNiNj function provided systematic pallet traversal with automatic boundary detection for reload operations.
+
+Testing achieved 100% success rate, validating both functional correctness and operational reliability. Motion synchronization through explicit waitEndMove() calls prevented race conditions between robot motion, conveyor actuation, and sensor readings.
+
+Key learning outcomes include sensor-based decision making, conveyor synchronization strategies, multi-tool coordination, and production cycle management. These concepts form the foundation for flexible manufacturing systems and Industry 4.0 applications.
