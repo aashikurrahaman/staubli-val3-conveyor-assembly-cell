@@ -12,13 +12,13 @@ Trays arrive on a conveyor, and each tray tells the robot what to build on it. T
 | **Hardware** | Stäubli TX2-60 arm (6 axes, 920 mm reach), CS9 controller, parallel gripper, suction tool, belt conveyor with two stop cylinders and an indexer |
 | **Software** | VAL3 |
 
-## In short
+## What the cell does
 
-- **The task:** assemble each tray according to its pads, without stopping the line or changing the program between products.
-- **How:** sensor-based choice of the assembly, one routine per tool, pallet indexing that wraps around when the pallet is empty, and a hold-and-release sequence for the trays.
-- **Result:** the report states that the cell worked in every test we ran. Looking back, I found one bug in the disk routine; it is described at the end, with a fix.
+Each tray has to be assembled according to its pads, without stopping the line and without changing the program between products. The program does this with a sensor-based choice of assembly, one routine per tool, pallet indexing that wraps around when the pallet is empty, and a hold-and-release sequence for the trays.
 
-## The cell
+Our report states that the cell worked in every test we ran. Reading the code again later, I found one bug in the disk routine: see [A bug found afterwards](#a-bug-found-afterwards), which also gives the fix.
+
+## Equipment and names in the program
 
 | Item | Name in the program | Role |
 |---|---|---|
@@ -47,7 +47,7 @@ Trays arrive on a conveyor, and each tray tells the robot what to build on it. T
 
 Two binary sensors could encode four cases; three are used. Because the tray carries the recipe, the same program builds all three products, in any order.
 
-## How the program works
+## Program structure
 
 The main program ([`val3/start.txt`](val3/start.txt)) sets the pallet frame, waits for the start button, switches on the light and the conveyor, and then loops until the stop button is pressed. Each pass of the loop has three parts.
 
@@ -67,9 +67,7 @@ When the stop button is pressed, the robot finishes its moves, waits 5 s, parks 
 
 Each tool has its own approach offset because each has its own collision envelope: a block needs 50 mm of clearance, while a disk carried on the suction tool comes over the tray from 300 mm up.
 
-## Looking back
-
-*New on this page: a check of the report, made when I published it.*
+## A bug found afterwards
 
 **A bug in the disk routine.** In `pickplace1`, after taking the disk, the robot moves to the approach point 300 mm above the tray and switches the suction off there. The disk is dropped from that height instead of being set down. The block routine `pickplace2` does it right: down to the place, release, back up. The fix is to do the same for the disk:
 
@@ -85,7 +83,7 @@ The listing in [`val3/pickplace1.txt`](val3/pickplace1.txt) is the code as we ha
 
 **Comments and a typo.** Some comments in the report's listing did not match their lines. For example, "Start conveyor motor" appeared next to the sensor waits, and "Close gripper" next to `open(tPince)`. The conclusion also listed the 300 mm offset as `trAppro1` instead of `trAppro2`. The listings here have corrected comments; the code lines are unchanged.
 
-## Credits
+## Authors
 
 Lab work and report by Sana Ben Terzi and Ashikur Rahaman, for Prof. Dominique Deneux and Prof. Yiwen Chen, INSA Hauts-de-France, May 2026. Robot and controller by Stäubli. The original report is not included here.
 
