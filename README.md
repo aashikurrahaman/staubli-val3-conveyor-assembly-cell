@@ -12,13 +12,13 @@ Trays arrive on a conveyor, and each tray tells the robot what to build on it. T
 | **Hardware** | Stäubli TX2-60 arm (6 axes, 920 mm reach), CS9 controller, parallel gripper, suction tool, belt conveyor with two stop cylinders and an indexer |
 | **Software** | VAL3 |
 
-## What the cell does
+## Summary
 
 Each tray has to be assembled according to its pads, without stopping the line and without changing the program between products. The program does this with a sensor-based choice of assembly, one routine per tool, pallet indexing that wraps around when the pallet is empty, and a hold-and-release sequence for the trays.
 
 Our report states that the cell worked in every test we ran. Reading the code again later, I found one bug in the disk routine: see [A bug found afterwards](#a-bug-found-afterwards), which also gives the fix.
 
-## Equipment and names in the program
+## System Specification
 
 | Item | Name in the program | Role |
 |---|---|---|
@@ -33,7 +33,7 @@ Our report states that the cell worked in every test we ran. Reading the code ag
 | Actuators | `doConv`, `doButee1`, `doButee2`, `doIndexeur` | Conveyor motor, two stop cylinders, tray clamp |
 | Operator | `diBP1`, `diBP3`, `doVoyant1` | Start button, stop button, cycle light |
 
-## Three products from two sensors
+## Assembly Configurations
 
 ![The three assembly configurations](images/assembly_configurations.png)
 
@@ -47,7 +47,7 @@ Our report states that the cell worked in every test we ran. Reading the code ag
 
 Two binary sensors could encode four cases; three are used. Because the tray carries the recipe, the same program builds all three products, in any order.
 
-## Program structure
+## VAL3 Program Code
 
 The main program ([`val3/start.txt`](val3/start.txt)) sets the pallet frame, waits for the start button, switches on the light and the conveyor, and then loops until the stop button is pressed. Each pass of the loop has three parts.
 
@@ -83,7 +83,7 @@ The listing in [`val3/pickplace1.txt`](val3/pickplace1.txt) is the code as we ha
 
 **Comments and a typo.** Some comments in the report's listing did not match their lines. For example, "Start conveyor motor" appeared next to the sensor waits, and "Close gripper" next to `open(tPince)`. The conclusion also listed the 300 mm offset as `trAppro1` instead of `trAppro2`. The listings here have corrected comments; the code lines are unchanged.
 
-## Authors
+## Credits
 
 Lab work and report by Sana Ben Terzi and Ashikur Rahaman, for Prof. Dominique Deneux and Prof. Yiwen Chen, INSA Hauts-de-France, May 2026. Robot and controller by Stäubli. The original report is not included here.
 
